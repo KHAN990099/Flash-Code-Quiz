@@ -1,14 +1,31 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ClipboardPaste, Code, Github, Minus, Plus, Sparkles, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { ClipboardPaste, Code, Github, Minus, Plus, Sparkles, Loader2, Gamepad2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NeuButton, NeuCard, NeuInput, NeuTabs } from "@/components/neu";
 import { DIFFICULTIES, LANGUAGES, type Difficulty } from "@/data/samples";
 import { api, isValidRepoUrl } from "@/services/api";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Reveal } from "./Reveal";
+import Prism from "prismjs";
+import "prismjs/components/prism-python";
+import "prismjs/components/prism-javascript";
+import "prismjs/components/prism-typescript";
+import "prismjs/components/prism-java";
+import "prismjs/components/prism-go";
+import "prismjs/components/prism-rust";
+import { JumpingGame } from "./JumpingGame";
 
 type Source = "github" | "code";
+
+const PRISM_LANGUAGE_MAP: Record<string, string> = {
+  JavaScript: "javascript",
+  TypeScript: "typescript",
+  Python: "python",
+  Go: "go",
+  Java: "java",
+  Rust: "rust",
+};
 
 export function QuizInput() {
   const navigate = useNavigate();
@@ -20,6 +37,27 @@ export function QuizInput() {
   const [difficulty, setDifficulty] = useState<Difficulty>("Mixed");
   const [count, setCount] = useState(10);
   const [loading, setLoading] = useState(false);
+  const [showGame, setShowGame] = useState(false);
+
+  const editorRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const highlightRef = useRef<HTMLPreElement>(null);
+  const [highlighted, setHighlighted] = useState<string>("");
+
+  useEffect(() => {
+    const prLang = PRISM_LANGUAGE_MAP[language] || "markup";
+    let html = Prism.highlight(code, Prism.languages[prLang], prLang);
+    if (!Prism.languages[prLang]) {
+      html = code.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+    setHighlighted(html);
+  }, [code, language]);
+
+  const syncScroll = useCallback(() => {
+    if (!textareaRef.current || !highlightRef.current) return;
+    highlightRef.current.scrollTop = textareaRef.current.scrollTop;
+    highlightRef.current.scrollLeft = textareaRef.current.scrollLeft;
+  }, []);
 
   const urlValid = isValidRepoUrl(url);
   const canSubmit = source === "github" ? urlValid : code.trim().length > 10;
@@ -37,6 +75,7 @@ export function QuizInput() {
     setTouched(true);
     if (!canSubmit) return;
     setLoading(true);
+    setShowGame(false);
     const toastId = toast.loading("Analyzing codebase and generating AI flashcards...");
 
     try {
@@ -53,6 +92,7 @@ export function QuizInput() {
       );
     } finally {
       setLoading(false);
+      setShowGame(false);
     }
   };
 
@@ -116,14 +156,30 @@ export function QuizInput() {
                     {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
                   </select>
                 </div>
-                <textarea
-                  id="code"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder={"function hello() {\n  return 'world';\n}"}
-                  spellCheck={false}
-                  className="min-h-48 w-full resize-y rounded-2xl p-4 font-mono text-sm neu-inset outline-none placeholder:text-muted-foreground/60 focus:shadow-[var(--shadow-inset),var(--glow)]"
-                />
+                <div
+                  ref={editorRef}
+                  onClick={() => textareaRef.current?.focus()}
+                  className="code-editor-wrapper relative min-h-48 w-full resize-y rounded-2xl neu-inset outline-none focus-within:shadow-[var(--shadow-inset),var(--glow)]"
+                >
+                  <pre
+                    aria-hidden="true"
+                    ref={highlightRef}
+                    className="code-editor-highlight"
+                    dangerouslySetInnerHTML={{
+                      __html: highlighted ? highlighted + "\n" : highlighted,
+                    }}
+                  />
+                  <textarea
+                    id="code"
+                    ref={textareaRef}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    onScroll={syncScroll}
+                    placeholder={"function hello() {\n  return 'world';\n}"}
+                    spellCheck={false}
+                    className="code-editor-input"
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -165,6 +221,36 @@ export function QuizInput() {
           <NeuButton size="lg" variant="primary" onClick={submit} disabled={loading} className="mt-8 w-full min-h-16 text-lg">
             <Sparkles className="h-5 w-5" /> {loading ? "Preparing…" : "Generate Quiz"}
           </NeuButton>
+
+          {/* Gamepad button on right side (white circle area in screenshot).
+              Sirf loading ke time dikhta hai — page waise ka waisa rehta hai. */}
+          {loading ? (
+            <div className="fixed top-24 right-4 z-50">
+              <button
+                type="button"
+                onClick={() => setShowGame((s) => !s)}
+                aria-label={showGame ? "Hide game" : "Play jumping game"}
+                title={showGame ? "Hide game" : "Play game while quiz loads"}
+                className={cn(
+                  "relative grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white transition-all duration-200",
+                  "shadow-[0_0_24px_rgba(229,37,75,0.55),0_0_0_1px_rgba(229,37,75,0.35)]",
+                  "hover:scale-105 active:scale-95",
+                  showGame && "ring-2 ring-red",
+                )}
+              >
+                <Gamepad2 className="h-7 w-7 text-[#1a060c]" />
+                <span className="absolute -top-1.5 -right-1.5 h-3.5 w-3.5 rounded-full bg-red animate-pulse" />
+              </button>
+            </div>
+          ) : null}
+
+          {/* Game: Generate Quiz button ke neeche, page ke andar inline play hota hai.
+              Icon par click karne par khulta hai, X/icon se band hota hai. */}
+          {loading && showGame ? (
+            <div className="mt-6 rounded-2xl p-3 neu-inset sm:p-4">
+              <JumpingGame onClose={() => setShowGame(false)} />
+            </div>
+          ) : null}
         </NeuCard>
       </Reveal>
     </section>

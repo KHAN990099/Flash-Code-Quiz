@@ -204,3 +204,96 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Code editor (paste code) — syntax highlighting overlay.
+   The textarea text is transparent; colored tokens from Prism show through.
+   Both layers share identical font, size, padding and line-height. */
+.code-editor-wrapper {
+  overflow: hidden;
+}
+.code-editor-highlight,
+.code-editor-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.625;
+  white-space: pre;
+  tab-size: 2;
+}
+.code-editor-highlight {
+  overflow: auto;
+  pointer-events: none;
+  background: transparent;
+  color: var(--foreground);
+  scrollbar-width: none;
+}
+.code-editor-highlight::-webkit-scrollbar {
+  display: none;
+}
+.code-editor-input {
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  overflow: auto;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: transparent;
+  caret-color: var(--red);
+}
+.code-editor-input::placeholder {
+  color: var(--muted-foreground);
+}
+.code-editor-input::selection {
+  background: rgba(229, 37, 75, 0.35);
+  color: transparent;
+}
+/* Prism token colors — wine/red themed */
+.code-editor-highlight .token.comment,
+.code-editor-highlight .token.prolog,
+.code-editor-highlight .token.doctype,
+.code-editor-highlight .token.cdata {
+  color: #8a5f6b;
+  font-style: italic;
+}
+.code-editor-highlight .token.punctuation {
+  color: #c9a3ab;
+}
+.code-editor-highlight .token.keyword,
+.code-editor-highlight .token.operator {
+  color: #ff6b86;
+}
+.code-editor-highlight .token.string,
+.code-editor-highlight .token.char,
+.code-editor-highlight .token.attr-value,
+.code-editor-highlight .token.template-string {
+  color: #f2b879;
+}
+.code-editor-highlight .token.number,
+.code-editor-highlight .token.boolean,
+.code-editor-highlight .token.constant {
+  color: #ff9e64;
+}
+.code-editor-highlight .token.function,
+.code-editor-highlight .token.class-name {
+  color: #7dd3fc;
+}
+.code-editor-highlight .token.builtin,
+.code-editor-highlight .token.decorator {
+  color: #e8a2ff;
+}
+.code-editor-highlight .token.property,
+.code-editor-highlight .token.attr-name,
+.code-editor-highlight .token.variable {
+  color: #f8e9ec;
+}
+.code-editor-highlight .token.tag {
+  color: #ff6b86;
+}
+.code-editor-highlight .token.regex {
+  color: #f2b879;
+}
