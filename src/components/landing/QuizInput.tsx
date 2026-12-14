@@ -44,7 +44,6 @@ export function QuizInput() {
       toast.success("Quiz generated successfully!", { id: toastId });
       navigate({ to: "/quiz" });
     } catch (err: any) {
-<<<<<<< HEAD
       const isConnectionError = err.message?.includes("Failed to fetch") || err.message?.includes("connection");
       toast.error(
         isConnectionError
@@ -52,9 +51,6 @@ export function QuizInput() {
           : err.message || "Failed to generate quiz. Check server and API key.",
         { id: toastId },
       );
-=======
-      toast.error(err.message || "Failed to generate quiz. Check server and API key.", { id: toastId });
->>>>>>> 7556bc947ad2f7d3d899a35b5b095d53e20c816b
     } finally {
       setLoading(false);
     }
