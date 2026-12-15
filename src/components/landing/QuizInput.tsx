@@ -1,8 +1,8 @@
-import { useNavigate } from "@tanstack/react-router";
-import { ClipboardPaste, Code, Github, Minus, Plus, Sparkles, Loader2, Gamepad2 } from "lucide-react";
+﻿import { useNavigate } from "@tanstack/react-router";
+import { ClipboardPaste, Code, Github, Minus, Plus, Sparkles, Loader2, Gamepad2, AlertCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NeuButton, NeuCard, NeuInput, NeuTabs } from "@/components/neu";
-import { DIFFICULTIES, LANGUAGES, type Difficulty } from "@/data/samples";
+import { DIFFICULTIES, type Difficulty } from "@/data/samples";
 import { api, isValidRepoUrl } from "@/services/api";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -27,13 +27,44 @@ const PRISM_LANGUAGE_MAP: Record<string, string> = {
   Rust: "rust",
 };
 
+// Auto-detect programming language from raw source code (no user dropdown needed)
+function detectLanguage(code: string): string {
+  const c = code.trim();
+  if (!c || c.length < 10) return "Unknown";
+
+  const lower = c.toLowerCase();
+
+  // Go
+  if (/^package\s/m.test(c) || /\bfunc\s+\w+\s*\(/.test(c) || /\bimport\s*\(".*"\)/.test(c)) return "Go";
+
+  // Rust
+  if (/\bfn\s+\w/.test(c) || /\buse\s+[\w:]+;/.test(c) || /\bimpl\b/.test(c) || /\blet\s+mut\b/.test(c)) return "Rust";
+
+  // Java
+  if (/\bpublic\s+class\b/.test(c) || /\bprivate\s+\w/.test(c) || /\bSystem\.out\.print/.test(c) || /\bvoid\s+\w/.test(c)) return "Java";
+
+  // Python
+  if (/^def\s+\w/.test(c) || /^import\s+\w/.test(c) || /^from\s+\w+\s+import/.test(c) || /\bif\s+__name__\s*==/.test(c) || /\bprint\(/.test(c)) return "Python";
+
+  // TypeScript (check before JS because TS-specific keywords)
+  if (/\binterface\s+\w/.test(c) || /\benum\s+\w/.test(c) || /:\s*(string|number|boolean|void|any)\b/.test(c) || /<\w+>\s*[\(:]/.test(c)) return "TypeScript";
+
+  // JavaScript
+  if (/\bfunction\s+\w/.test(c) || /\bconst\s+\w/.test(c) || /\blet\s+\w/.test(c) || /\bvar\s+\w/.test(c) || /=>\s*[{]?/.test(c) || /\bimport\s+[{]/.test(c) || /\bexport\s+(default|function|const)/.test(c)) return "JavaScript";
+
+  // Fallback: looks like code braces/semicolons but unknown flavor
+  if (/[{;}]/.test(c)) return "JavaScript";
+
+  return "Unknown";
+}
+
 export function QuizInput() {
   const navigate = useNavigate();
   const [source, setSource] = useState<Source>("github");
   const [url, setUrl] = useState("");
   const [touched, setTouched] = useState(false);
   const [code, setCode] = useState("");
-  const [language, setLanguage] = useState<string>(LANGUAGES[0]);
+  const [detectedLanguage, setDetectedLanguage] = useState<string>("Unknown");
   const [difficulty, setDifficulty] = useState<Difficulty>("Mixed");
   const [count, setCount] = useState(10);
   const [loading, setLoading] = useState(false);
@@ -45,13 +76,19 @@ export function QuizInput() {
   const [highlighted, setHighlighted] = useState<string>("");
 
   useEffect(() => {
-    const prLang = PRISM_LANGUAGE_MAP[language] || "markup";
-    let html = Prism.highlight(code, Prism.languages[prLang], prLang);
-    if (!Prism.languages[prLang]) {
+    const prLang = PRISM_LANGUAGE_MAP[detectedLanguage] || "javascript";
+    let html = "";
+    if (Prism.languages[prLang]) {
+      html = Prism.highlight(code, Prism.languages[prLang], prLang);
+    } else {
       html = code.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
     setHighlighted(html);
-  }, [code, language]);
+  }, [code, detectedLanguage]);
+
+  useEffect(() => {
+    setDetectedLanguage(detectLanguage(code));
+  }, [code]);
 
   const syncScroll = useCallback(() => {
     if (!textareaRef.current || !highlightRef.current) return;
@@ -60,7 +97,7 @@ export function QuizInput() {
   }, []);
 
   const urlValid = isValidRepoUrl(url);
-  const canSubmit = source === "github" ? urlValid : code.trim().length > 10;
+  const canSubmit = source === "github" ? urlValid : code.trim().length > 10 && detectedLanguage !== "Unknown";
 
   const paste = async () => {
     try {
@@ -79,7 +116,7 @@ export function QuizInput() {
     const toastId = toast.loading("Analyzing codebase and generating AI flashcards...");
 
     try {
-      const quiz = await api.createQuiz({ source, repoUrl: url, code, language, difficulty, count });
+      const quiz = await api.createQuiz({ source, repoUrl: url, code, language: detectedLanguage === "Unknown" ? "JavaScript" : detectedLanguage, difficulty, count });
       toast.success("Quiz generated successfully!", { id: toastId });
       navigate({ to: "/quiz" });
     } catch (err: any) {
@@ -147,14 +184,17 @@ export function QuizInput() {
               <div className="grid gap-3">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                   <label htmlFor="code" className="text-sm font-semibold">Your code</label>
-                  <select
-                    aria-label="Language"
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                    className="min-h-11 rounded-xl bg-background px-3 text-sm neu-raised-sm outline-none hover:shadow-[var(--shadow-raised-sm),var(--glow)]"
-                  >
-                    {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
-                  </select>
+                  {detectedLanguage !== "Unknown" ? (
+                    <span className="flex items-center gap-2 rounded-xl border border-[#ff9f43]/30 bg-[#1a1a1a]/40 px-3 py-2 text-xs font-semibold text-[#ff9f43]">
+                      <Code className="h-3.5 w-3.5 shrink-0" />
+                      Detected: {detectedLanguage}
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-2 rounded-xl border border-red/30 bg-red/10 px-3 py-2 text-xs font-semibold text-red">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      Could not detect language — paste real source code
+                    </span>
+                  )}
                 </div>
                 <div
                   ref={editorRef}
@@ -254,3 +294,5 @@ export function QuizInput() {
     </section>
   );
 }
+
+
