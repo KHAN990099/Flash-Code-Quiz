@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { Gamepad2, X } from "lucide-react";
 
 const W = 640;
@@ -173,6 +173,8 @@ export function JumpingGame({ onClose }: { onClose?: () => void }) {
   }, []);
 
   const draw = useCallback((ctx: CanvasRenderingContext2D) => {
+    // Reset any leftover transform from previous frame (safety net)
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     const p = playerRef.current;
     // sky
     const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
@@ -232,51 +234,236 @@ export function JumpingGame({ onClose }: { onClose?: () => void }) {
     ctx.ellipse(PLAYER_X, GROUND + 5, Math.max(7, 15 - airH / 18), 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // stickman
+    // Cute Orange Kitten
     const running = p.onGround && statusRef.current === "playing";
-    const s = running ? Math.sin(p.phase) : 0;
-    const hipY = p.y - 16;
-    const shoulderY = p.y - 30;
-    const headY = p.y - 37;
-    ctx.strokeStyle = "#111";
-    ctx.fillStyle = "#111";
-    ctx.lineWidth = 3;
+    const dead = statusRef.current === "dead";
+    const s = running ? Math.sin(p.phase * 2) : 0;
+    const earBounce = running ? Math.abs(Math.sin(p.phase * 2)) * 2.5 : 0;
+    const idleBob = !running && p.onGround ? Math.sin(performance.now() / 450) * 1.2 : 0;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    const limb = (x1: number, y1: number, x2: number, y2: number, x3: number, y3: number) => {
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.lineTo(x3, y3);
-      ctx.stroke();
-    };
+    
+    // Tail (behind body, wagging while running)
+    ctx.strokeStyle = "#e67e22";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(PLAYER_X - 9, p.y - 18 + idleBob);
     if (running) {
-      limb(PLAYER_X, hipY, PLAYER_X + 6 + s * 9, hipY + 8, PLAYER_X + 4 + s * 11, p.y);
-      limb(PLAYER_X, hipY, PLAYER_X - 4 - s * 9, hipY + 8, PLAYER_X - 3 - s * 11, p.y);
-      limb(PLAYER_X, shoulderY, PLAYER_X - 6 - s * 8, shoulderY + 7, PLAYER_X - 5 - s * 9, shoulderY + 13);
-      limb(PLAYER_X, shoulderY, PLAYER_X + 6 + s * 7, shoulderY + 7, PLAYER_X + 8 + s * 6, shoulderY + 13);
+      ctx.quadraticCurveTo(PLAYER_X - 24, p.y - 22 - s * 4, PLAYER_X - 20, p.y - 11 - s * 6);
     } else if (!p.onGround) {
-      // airborne: legs tucked forward, arms up
-      limb(PLAYER_X, hipY, PLAYER_X + 8, hipY + 7, PLAYER_X + 11, p.y - 2);
-      limb(PLAYER_X, hipY, PLAYER_X - 6, hipY + 8, PLAYER_X - 9, p.y - 5);
-      limb(PLAYER_X, shoulderY, PLAYER_X + 8, shoulderY + 4, PLAYER_X + 11, shoulderY - 3);
-      limb(PLAYER_X, shoulderY, PLAYER_X - 7, shoulderY + 4, PLAYER_X - 10, shoulderY - 2);
+      ctx.quadraticCurveTo(PLAYER_X - 22, p.y - 28, PLAYER_X - 15, p.y - 21);
     } else {
-      // standing (idle/dead)
-      limb(PLAYER_X, hipY, PLAYER_X + 5, hipY + 8, PLAYER_X + 5, p.y);
-      limb(PLAYER_X, hipY, PLAYER_X - 5, hipY + 8, PLAYER_X - 5, p.y);
-      limb(PLAYER_X, shoulderY, PLAYER_X - 6, shoulderY + 7, PLAYER_X - 6, shoulderY + 13);
-      limb(PLAYER_X, shoulderY, PLAYER_X + 6, shoulderY + 7, PLAYER_X + 6, shoulderY + 13);
+      ctx.quadraticCurveTo(PLAYER_X - 24, p.y - 12 + idleBob, PLAYER_X - 17, p.y - 5 + idleBob);
     }
-    // torso
-    ctx.beginPath();
-    ctx.moveTo(PLAYER_X, hipY);
-    ctx.lineTo(PLAYER_X, shoulderY);
     ctx.stroke();
-    // head
+
+    // Back legs (darker far-side) + back arm
+    ctx.strokeStyle = "#e67e22";
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.arc(PLAYER_X + 2, headY, 6, 0, Math.PI * 2);
+    if (running) {
+      ctx.moveTo(PLAYER_X - 6, p.y - 10);
+      ctx.lineTo(PLAYER_X - 10 - s * 12, p.y - 1);
+      ctx.moveTo(PLAYER_X + 4, p.y - 25);
+      ctx.lineTo(PLAYER_X + 6 - s * 8, p.y - 18);
+    } else if (!p.onGround) {
+      ctx.moveTo(PLAYER_X - 4, p.y - 9);
+      ctx.lineTo(PLAYER_X - 11, p.y - 4);
+      ctx.moveTo(PLAYER_X + 3, p.y - 23);
+      ctx.lineTo(PLAYER_X + 8, p.y - 31);
+    } else {
+      ctx.moveTo(PLAYER_X - 4, p.y - 9);
+      ctx.lineTo(PLAYER_X - 7, p.y - 1);
+      ctx.moveTo(PLAYER_X + 3, p.y - 23);
+      ctx.lineTo(PLAYER_X + 8, p.y - 14);
+    }
+    ctx.stroke();
+
+    // Body + belly + near legs/arms (running / jumping / sitting)
+    if (running) {
+      ctx.fillStyle = "#ff9f43";
+      ctx.beginPath();
+      ctx.ellipse(PLAYER_X + s * 1.5, p.y - 15, 13, 8, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffedd5";
+      ctx.beginPath();
+      ctx.ellipse(PLAYER_X + 2 + s * 1.5, p.y - 11, 8, 4.5, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ff9f43";
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(PLAYER_X + 6, p.y - 10);
+      ctx.lineTo(PLAYER_X + 13 + s * 8, p.y - 1);
+      ctx.stroke();
+      ctx.fillStyle = "#ffedd5";
+      ctx.beginPath();
+      ctx.ellipse(PLAYER_X + 14 + s * 8, p.y - 1, 4.5, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ff9f43";
+      ctx.beginPath();
+      ctx.moveTo(PLAYER_X + 5, p.y - 25);
+      ctx.lineTo(PLAYER_X + 14 + s * 6, p.y - 20);
+      ctx.stroke();
+    } else if (!p.onGround) {
+      ctx.fillStyle = "#ff9f43";
+      ctx.beginPath();
+      ctx.arc(PLAYER_X, p.y - 17, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffedd5";
+      ctx.beginPath();
+      ctx.ellipse(PLAYER_X + 1, p.y - 13, 7, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ff9f43";
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(PLAYER_X - 4, p.y - 8);
+      ctx.lineTo(PLAYER_X - 7, p.y - 1);
+      ctx.moveTo(PLAYER_X + 5, p.y - 8);
+      ctx.lineTo(PLAYER_X + 9, p.y - 1);
+      ctx.stroke();
+      ctx.fillStyle = "#ffedd5";
+      ctx.beginPath();
+      ctx.ellipse(PLAYER_X - 7, p.y - 1, 4, 2.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(PLAYER_X + 9, p.y - 1, 4, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ff9f43";
+      ctx.beginPath();
+      ctx.moveTo(PLAYER_X + 5, p.y - 24);
+      ctx.lineTo(PLAYER_X + 12, p.y - 33);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#ff9f43";
+      ctx.beginPath();
+      ctx.arc(PLAYER_X, p.y - 12 + idleBob, 11.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffedd5";
+      ctx.beginPath();
+      ctx.ellipse(PLAYER_X + 1, p.y - 9 + idleBob, 6.5, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ff9f43";
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(PLAYER_X - 4, p.y - 8);
+      ctx.lineTo(PLAYER_X - 7, p.y - 1);
+      ctx.moveTo(PLAYER_X + 5, p.y - 8);
+      ctx.lineTo(PLAYER_X + 8, p.y - 1);
+      ctx.stroke();
+      ctx.fillStyle = "#ffedd5";
+      ctx.beginPath();
+      ctx.ellipse(PLAYER_X - 7, p.y - 1, 4, 2.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(PLAYER_X + 8, p.y - 1, 4, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Head (with run bob / jump tilt)
+    const headCX = PLAYER_X + 7 + s * 1.5;
+    const headCY = p.y - 32 + (running ? Math.sin(p.phase * 2) * 1.5 : 0) + idleBob;
+    const tilt = !p.onGround && statusRef.current === "playing" ? Math.max(-0.25, Math.min(0.25, p.vy * 0.02)) : 0;
+
+    ctx.save();
+    ctx.translate(headCX, headCY);
+    ctx.rotate(tilt);
+    ctx.fillStyle = "#ff9f43";
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
     ctx.fill();
+
+    // Ears (with bounce)
+    ctx.fillStyle = "#ff9f43";
+    ctx.beginPath();
+    ctx.moveTo(-8, -7 + earBounce);
+    ctx.lineTo(-11, -16 + earBounce);
+    ctx.lineTo(-3, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(4, -9 + earBounce);
+    ctx.lineTo(6, -18 + earBounce);
+    ctx.lineTo(10, -8 + earBounce);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ff6b81";
+    ctx.beginPath();
+    ctx.moveTo(-7.5, -9 + earBounce);
+    ctx.lineTo(-9.5, -14.5 + earBounce);
+    ctx.lineTo(-4.5, -10.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(5, -11 + earBounce);
+    ctx.lineTo(6.5, -15.5 + earBounce);
+    ctx.lineTo(8.5, -10 + earBounce);
+    ctx.closePath();
+    ctx.fill();
+
+    // Muzzle
+    ctx.fillStyle = "#ffedd5";
+    ctx.beginPath();
+    ctx.ellipse(4, 4, 6, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes (closed X when dead)
+    if (dead) {
+      ctx.strokeStyle = "#1a1a1a";
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = "round";
+      for (const ex of [-3, 6]) {
+        ctx.beginPath();
+        ctx.moveTo(ex - 2, -3.5);
+        ctx.lineTo(ex + 2, 0.5);
+        ctx.moveTo(ex + 2, -3.5);
+        ctx.lineTo(ex - 2, 0.5);
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = "#1a1a1a";
+      ctx.beginPath();
+      ctx.arc(-3, -1.5, 1.9, 0, Math.PI * 2);
+      ctx.arc(6, -1.5, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-2.4, -2.1, 0.6, 0, Math.PI * 2);
+      ctx.arc(6.6, -2.1, 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Nose + mouth
+    ctx.fillStyle = "#ff6b81";
+    ctx.beginPath();
+    ctx.moveTo(2.6, 1.8);
+    ctx.lineTo(6.4, 1.8);
+    ctx.lineTo(4.5, 4.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#8a4b16";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(4.5, 4.2);
+    ctx.quadraticCurveTo(3, 5.8, 1.2, 5);
+    ctx.moveTo(4.5, 4.2);
+    ctx.quadraticCurveTo(6, 5.8, 7.8, 5);
+    ctx.stroke();
+
+    // Whiskers
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(7, 3);
+    ctx.lineTo(13, 1.5);
+    ctx.moveTo(7, 4.5);
+    ctx.lineTo(13, 4.5);
+    ctx.moveTo(7, 6);
+    ctx.lineTo(12, 7.5);
+    ctx.stroke();
+
+    // Blush
+    ctx.fillStyle = "rgba(255,107,129,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(8.5, 2.5, 2.4, 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }, []);
 
   useEffect(() => {
@@ -304,8 +491,7 @@ export function JumpingGame({ onClose }: { onClose?: () => void }) {
           <Gamepad2 className="h-5 w-5 text-red" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-base font-bold leading-tight">Stickman Jump</p>
-          <p className="text-xs text-muted-foreground">Quiz ready hone tak khelo!</p>
+          <p className="font-display text-base font-bold leading-tight">Kitty Jump</p>
         </div>
         {onClose ? (
           <button
@@ -362,7 +548,7 @@ export function JumpingGame({ onClose }: { onClose?: () => void }) {
 
       <div className="flex items-center justify-between gap-2 px-1 pt-3 text-xs text-muted-foreground">
         <span>Space · ↑ · Click · Tap = Jump (x2)</span>
-        <span>Spikes &amp; slab se bacho!</span>
+        <span>Watch out for spikes &amp; slabs!</span>
       </div>
     </div>
   );

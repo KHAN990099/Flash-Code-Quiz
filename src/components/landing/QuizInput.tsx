@@ -222,35 +222,33 @@ export function QuizInput() {
             <Sparkles className="h-5 w-5" /> {loading ? "Preparing…" : "Generate Quiz"}
           </NeuButton>
 
-          {/* Gamepad button on right side (white circle area in screenshot).
-              Sirf loading ke time dikhta hai — page waise ka waisa rehta hai. */}
-          {loading ? (
-            <div className="fixed top-24 right-4 z-50">
-              <button
-                type="button"
-                onClick={() => setShowGame((s) => !s)}
-                aria-label={showGame ? "Hide game" : "Play jumping game"}
-                title={showGame ? "Hide game" : "Play game while quiz loads"}
-                className={cn(
-                  "relative grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white transition-all duration-200",
-                  "shadow-[0_0_24px_rgba(229,37,75,0.55),0_0_0_1px_rgba(229,37,75,0.35)]",
-                  "hover:scale-105 active:scale-95",
-                  showGame && "ring-2 ring-red",
-                )}
-              >
-                <Gamepad2 className="h-7 w-7 text-[#1a060c]" />
-                <span className="absolute -top-1.5 -right-1.5 h-3.5 w-3.5 rounded-full bg-red animate-pulse" />
-              </button>
-            </div>
-          ) : null}
+        {/* Gamepad button on right side */}
+        <div className="fixed top-24 right-4 z-50">
+          <button
+            type="button"
+            onClick={() => setShowGame((s) => !s)}
+            aria-label={showGame ? "Hide game" : "Play jumping game"}
+            title={showGame ? "Hide game" : "Play game"}
+            className={cn(
+              "relative grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white transition-all duration-200",
+              "shadow-[0_0_24px_rgba(229,37,75,0.55),0_0_0_1px_rgba(229,37,75,0.35)]",
+              "hover:scale-105 active:scale-95",
+              showGame && "ring-2 ring-red",
+            )}
+          >
+            <Gamepad2 className="h-7 w-7 text-[#1a060c]" />
+            <span className="absolute -top-1.5 -right-1.5 h-3.5 w-3.5 rounded-full bg-red animate-pulse" />
+          </button>
+        </div>
 
-          {/* Game: Generate Quiz button ke neeche, page ke andar inline play hota hai.
-              Icon par click karne par khulta hai, X/icon se band hota hai. */}
-          {loading && showGame ? (
-            <div className="mt-6 rounded-2xl p-3 neu-inset sm:p-4">
+        {/* Game modal */}
+        {showGame ? (
+          <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+            <div className="w-full max-w-2xl rounded-2xl p-3 neu-inset sm:p-4 bg-background">
               <JumpingGame onClose={() => setShowGame(false)} />
             </div>
-          ) : null}
+          </div>
+        ) : null}
         </NeuCard>
       </Reveal>
     </section>
